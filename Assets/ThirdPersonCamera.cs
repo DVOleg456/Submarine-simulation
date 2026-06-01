@@ -2,95 +2,48 @@ using UnityEngine;
 
 public class ThirdPersonCamera : MonoBehaviour
 {
-    [Header("Цель")]
-    public Transform target;          // За чем следить (подлодка)
+    [Header("Цель следования")]
+    public Transform target;          // Наша подлодка
 
-    [Header("Настройки положения")]
-    public Vector3 offset = new Vector3(0f, 2f, -5f);  // Смещение камеры относительно цели
-                                                       // X=0 - по центру
-                                                       // Y=2 - чуть выше
-                                                       // Z=-5 - сзади
+    [Header("Настройки обзора")]
+    public float mouseSensitivity = 3f;  // Чувствительность мыши
+    public float distance = 7f;          // Дистанция от камеры до подлодки
+    public float heightOffset = 1.2f;    // На сколько камера приподнята над центром лодки
 
-    [Header("Настройки плавности")]
-    public float positionSmoothSpeed = 5f;    // Плавность движения камеры
-    public float rotationSmoothSpeed = 5f;    // Плавность поворота камеры
+    [Header("Ограничения углов")]
+    public Vector2 pitchClamp = new Vector2(-30f, 60f); // Ограничение взгляда вверх/вниз
 
-    [Header("Настройки мыши (опционально)")]
-    public bool enableMouseLook = false;      // Включает обзор мышью
-    public float mouseSensitivity = 3f;       // Чувствительность мыши
-    public Vector2 pitchClamp = new Vector2(-30f, 60f);  // Ограничения наклона вверх/вниз
-
-    private float currentYaw;     // Текущий поворот по горизонтали (накапливается)
-    private float currentPitch;   // Текущий наклон по вертикали (накапливается)
+    private float currentYaw = 0f;
+    private float currentPitch = 15f;
 
     void Start()
     {
-        // Запоминаем начальное положение мыши
         Cursor.lockState = CursorLockMode.Locked;
         Cursor.visible = false;
 
-        // Если цель не назначена вручную, пытаемся найти игрока
-        if (target == null)
+        if (target != null)
         {
-            GameObject player = GameObject.FindGameObjectWithTag("Player");
-            if (player != null)
-            {
-                target = player.transform;
-            }
-            else
-            {
-                Debug.LogError("ThirdPersonCamera: Не назначена цель! Перетащи Submarine в поле Target в Inspector.");
-            }
+            currentYaw = target.eulerAngles.y;
         }
     }
 
     void LateUpdate()
     {
-        if (target == null)
-            return;
+        if (target == null) return;
 
-        HandleMouseInput();
-        MoveCamera();
-    }
-
-    void HandleMouseInput()
-    {
-        if (!enableMouseLook)
-            return;
-
-        // Получаем движение мыши
-        float mouseX = Input.GetAxis("Mouse X") * mouseSensitivity;
-        float mouseY = Input.GetAxis("Mouse Y") * mouseSensitivity;
-
-        // Накапливаем поворот и наклон
-        currentYaw += mouseX;
-        currentPitch -= mouseY;
+        // Считываем движения мыши напрямую
+        currentYaw += Input.GetAxis("Mouse X") * mouseSensitivity;
+        currentPitch -= Input.GetAxis("Mouse Y") * mouseSensitivity;
         currentPitch = Mathf.Clamp(currentPitch, pitchClamp.x, pitchClamp.y);
-    }
 
-    void MoveCamera()
-    {
-        // Вычисляем желаемое положение камеры
-        Vector3 desiredPosition;
+        // Строим чистое вращение вокруг цели, не зависящее от крена самой лодки
+        Quaternion rotation = Quaternion.Euler(currentPitch, currentYaw, 0f);
 
-        if (enableMouseLook)
-        {
-            // С обзором мышью: камера вращается вокруг цели
-            Quaternion rotation = Quaternion.Euler(currentPitch, currentYaw, 0f);
-            desiredPosition = target.position + rotation * offset;
-        }
-        else
-        {
-            // Без мыши: камера жёстко держится сзади подлодки
-            desiredPosition = target.position + target.forward * offset.z + target.up * offset.y + target.right * offset.x;
-        }
+        // Точка фокуса камеры
+        Vector3 targetCenter = target.position + Vector3.up * heightOffset;
 
-        // Плавно двигаем камеру к желаемой позиции
-        transform.position = Vector3.Lerp(transform.position, desiredPosition, positionSmoothSpeed * Time.deltaTime);
-
-        // Камера всегда смотрит на подлодку
-        Vector3 lookTarget = target.position + target.forward * 2f; // Смотрим чуть вперёд лодки
-        Quaternion lookRotation = Quaternion.LookRotation(lookTarget - transform.position);
-        transform.rotation = Quaternion.Slerp(transform.rotation, lookRotation, rotationSmoothSpeed * Time.deltaTime);
+        // Позиционируем камеру на сфере вокруг подлодки
+        transform.position = targetCenter - (rotation * Vector3.forward * distance);
+        transform.LookAt(targetCenter);
     }
 }
