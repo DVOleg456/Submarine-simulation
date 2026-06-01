@@ -1,0 +1,23 @@
+/Library/
+/Logs/
+/UserSettings/
+/Obj/
+
+# Отключаем сборку и временные файлы IDE
+*.csproj
+*.unityproj
+*.sln
+*.suo
+*.tmp
+*.user
+*.userprefs
+*.pidb
+*.booproj
+*.svd
+*.pdb
+*.opendb
+*.VC.db
+
+# Настройки ОС
+.DS_Store
+Thumbs.db
